@@ -1,6 +1,6 @@
 # Changelog
 
-## Non pubblicato
+## 0.9.2 — 2026-12-24
 
 * Linux: FFmpeg e FFprobe inclusi non vanno più in crash sui video a segmenti (HLS/MPEG-TS), per esempio Dailymotion.
 * Motore yt-dlp aggiornato alla 2026.12.12 su desktop e Android.

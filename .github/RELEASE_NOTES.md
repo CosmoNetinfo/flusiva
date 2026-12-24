@@ -1,27 +1,27 @@
-**Flusiva 0.9.1** corregge la verifica dei video Android e aggiunge gli aggiornamenti direttamente dall’app.
+**Flusiva 0.9.2** corregge diversi errori nel download di video e audio.
 
-### Video Instagram e Facebook
+### Download
 
-* Il controllo dei file usa FFprobe incluso, indipendente dai codec del telefono. Gli MP4 validi con VP9 non vengono scartati perché Android non li riconosce.
-* Restano verificati integrità, durata massima di 6 ore e presenza della traccia richiesta. Errori distinti per file incompleto, durata e tracce.
-* Test con un MP4 VP9 sintetico e con file non validi.
+* **Motore yt-dlp aggiornato alla 2026.12.12**, con le correzioni più recenti per YouTube.
+* **Nuovi tentativi automatici:** se la piattaforma rifiuta il trasferimento o il collegamento è scaduto, Flusiva riprova fino a 3 volte con un collegamento nuovo.
+* **Più link riconosciuti:** altri link condivisi di Facebook (`share/`, gruppi, post) e TikTok.
+* **Linux:** risolto il blocco a fine download sui video a segmenti, per esempio Dailymotion.
+* **Android:** più tempo per analizzare i link sui telefoni lenti; il tempo scaduto non appare più come “Operazione annullata”.
 
-### Aggiornamenti Android dall’app
+### Errori più chiari
 
-* **Impostazioni → Controlla aggiornamenti → Scarica aggiornamento → Installa aggiornamento**.
-* Download con avanzamento e annullamento, gestito da Android anche quando la schermata è chiusa.
-* Verifica SHA-256, package, versione e stessa firma dell’app installata prima di aprire l’installer.
-* Controllo all’avvio una volta al giorno, disattivabile. Il download richiede il comando dell’utente e l’installazione richiede sempre conferma Android.
-* Durante un download di contenuti l’installazione viene rinviata.
+I messaggi distinguono verifica anti-bot, trasferimento rifiutato e troppe richieste, con una riga di dettaglio utile per le segnalazioni.
 
-**Chi usa 0.8.1 o precedenti deve installare questo APK manualmente una sola volta**, perché le versioni precedenti aprivano soltanto le Release. Poi gli aggiornamenti successivi saranno gestibili dall’app.
+### Limiti
+
+Contenuti privati o che richiedono l’accesso non sono supportati. YouTube può chiedere una verifica anti-bot ad alcune connessioni: in quel caso riprovare più tardi o da un’altra rete.
 
 ### Installazione
 
-**Android 10+: Flusiva-0.9.1-android.apk**. Stessa firma delle versioni precedenti: installare sopra l’app esistente, senza disinstallare, per conservare playlist e preferenze.
+**Android 10+: Flusiva-0.9.2-android.apk**. Dalla 0.9.1: Impostazioni → Controlla aggiornamenti. Dalle versioni precedenti installare l’APK sopra l’app esistente, senza disinstallare, per conservare playlist e preferenze.
 
 Inclusi anche gli installer Windows x64, Linux x64, Mac Intel e Apple Silicon. Su Mac non firmato resta il download manuale.
 
-Video Instagram/Facebook, foto Instagram originali, sette piattaforme, lettore musicale Android, playlist, equalizzatore e ascolto a schermo spento restano disponibili.
+[Guida Android](https://github.com/CosmoNetinfo/flusiva/blob/main/docs/ANDROID.md) · [Modifiche](https://github.com/CosmoNetinfo/flusiva/blob/main/CHANGELOG.md).
 
-[Guida Android](https://github.com/CosmoNetinfo/flusiva/blob/main/docs/ANDROID.md) · [Verifiche](https://github.com/CosmoNetinfo/flusiva/blob/main/docs/VALIDATION.md).
+Daniele Spalletti (Cosmonet.info)
