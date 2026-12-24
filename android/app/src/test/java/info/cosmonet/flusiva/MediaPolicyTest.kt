@@ -29,11 +29,27 @@ class MediaPolicyTest {
         }
         assertEquals("https://www.facebook.com/creator/posts/pfbidAbc12345/", MediaPolicy.identify("https://facebook.com/creator/posts/pfbidAbc12345/?tracking=1").url)
         for (url in listOf("https://fb.watch/Abc123/?tracking=1", "https://facebook.com/share/v/Abc123/", "https://m.facebook.com/share/r/Abc123/")) assertTrue(MediaPolicy.identify(url).short)
-        for (url in listOf("https://instagram.com/creator/", "https://instagram.com/stories/creator/123", "https://instagram.com/share/stories/abc", "https://instagram.com/reels/audio/123", "https://instagram.com.evil.test/reel/abc", "https://facebook.com.evil.test/watch?v=123", "https://facebook.com/creator/videos/", "https://facebook.com/share/p/Abc123/", "https://facebook.com/watch/?v=bad", "https://facebook.com/l.php?u=https://evil.test", "https://fb.watch.evil.test/abc", "https://facebook.com:443/reel/123", "https://user:pass@facebook.com/reel/123")) {
+        for (url in listOf("https://instagram.com/creator/", "https://instagram.com/stories/creator/123", "https://instagram.com/share/stories/abc", "https://instagram.com/reels/audio/123", "https://instagram.com.evil.test/reel/abc", "https://facebook.com.evil.test/watch?v=123", "https://facebook.com/creator/videos/", "https://facebook.com/watch/?v=bad", "https://facebook.com/l.php?u=https://evil.test", "https://fb.watch.evil.test/abc", "https://facebook.com:443/reel/123", "https://user:pass@facebook.com/reel/123")) {
             assertTrue(url, runCatching { MediaPolicy.identify(url) }.isFailure)
         }
         assertTrue(MediaPolicy.friendly(Exception("Not accessible without being logged-in")).contains("accesso"))
         assertTrue(MediaPolicy.friendly(Exception("No video in this post")).contains("singolo video"))
+    }
+    @Test fun acceptsLinksCopiedFromPhoneApps() {
+        for ((input, expected) in listOf(
+            "https://www.youtube.com/embed/aqz-KE-bpKQ" to "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+            "https://www.tiktok.com/@/video/7123456789012345678?_r=1" to "https://www.tiktok.com/@_/video/7123456789012345678",
+            "https://m.tiktok.com/v/7123456789012345678.html" to "https://www.tiktok.com/@_/video/7123456789012345678",
+            "https://www.facebook.com/groups/123/permalink/456/" to "https://www.facebook.com/groups/123/posts/456/",
+            "https://m.facebook.com/story.php?story_fbid=pfbidAbc12345&id=456" to "https://www.facebook.com/456/posts/pfbidAbc12345/")) assertEquals(expected, MediaPolicy.identify(input).url)
+        for (url in listOf("https://www.facebook.com/share/p/Abc123/", "https://www.facebook.com/share/1AbCdEf/")) assertTrue(MediaPolicy.identify(url).short)
+    }
+    @Test fun explainsErrorsAndRetriesOnlyExpiredLinks() {
+        val denied = Exception("ERROR: unable to download video data: HTTP Error 403: Forbidden")
+        val bot = Exception("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies")
+        assertTrue(MediaPolicy.transient(denied)); assertFalse(MediaPolicy.transient(bot))
+        assertTrue(MediaPolicy.friendly(denied).contains("rifiutato")); assertTrue(MediaPolicy.friendly(bot).contains("anti-bot"))
+        assertFalse(MediaPolicy.friendly(bot).contains("--cookies"))
     }
     @Test fun maximumQualityPreservesBestSource() {
         val video = MediaPolicy.options("mp4", true, "128", "480")

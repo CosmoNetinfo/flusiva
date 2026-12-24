@@ -18,11 +18,16 @@ test('normalizza le sette piattaforme senza mantenere query di tracking',()=>{
     ['https://web.facebook.com/creator/videos/video-title/274175099429670/','facebook','https://www.facebook.com/video.php?v=274175099429670'],
     ['https://facebook.com/creator/videos/274175099429670/','facebook','https://www.facebook.com/video.php?v=274175099429670'],
     ['https://www.facebook.com/video/video.php?v=274175099429670','facebook','https://www.facebook.com/video.php?v=274175099429670'],
+    ['https://www.tiktok.com/@/video/7123456789012345678?_r=1','tiktok','https://www.tiktok.com/@_/video/7123456789012345678'],
+    ['https://m.tiktok.com/v/7123456789012345678.html','tiktok','https://www.tiktok.com/@_/video/7123456789012345678'],
+    ['https://www.facebook.com/groups/123/permalink/456/?x=1','facebook','https://www.facebook.com/groups/123/posts/456/'],
+    ['https://m.facebook.com/story.php?story_fbid=pfbidAbc12345&id=456','facebook','https://www.facebook.com/456/posts/pfbidAbc12345/'],
+    ['https://www.facebook.com/watch/live/?v=274175099429670','facebook','https://www.facebook.com/video.php?v=274175099429670'],
     ['https://facebook.com/creator/posts/pfbidAbc12345/?tracking=1','facebook','https://www.facebook.com/creator/posts/pfbidAbc12345/']
   ])assert.deepEqual(identify(input),{platform,url});
 });
 test('rifiuta playlist, domini ingannevoli, file locali e credenziali',()=>{
-  for(const input of ['https://youtube.com.evil.test/watch?v=BaW_jenozKc','https://www.tiktok.com.evil.test/@u/video/7123456789012345678','https://vimeo.com/album/123','https://soundcloud.com/artist/sets/album','https://soundcloud.com/artist/tracks','https://soundcloud.com/search/sounds','https://www.tiktok.com/@u','https://vimeo.com:8443/123','https://user:pw@vimeo.com/123','file:///C:/test','--exec calc','https://instagram.com/creator/','https://instagram.com/stories/creator/123','https://instagram.com/share/stories/abc','https://instagram.com/reels/audio/123','https://instagram.com.evil.test/reel/abc','https://facebook.com.evil.test/watch?v=123','https://facebook.com/creator/videos/','https://facebook.com/watch/?v=bad','https://facebook.com/share/p/abc','https://facebook.com/l.php?u=https://evil.test','https://fb.watch.evil.test/abc','https://facebook.com:8443/reel/123','https://user:pass@facebook.com/reel/123'])assert.throws(()=>identify(input),undefined,input);
+  for(const input of ['https://youtube.com.evil.test/watch?v=BaW_jenozKc','https://www.tiktok.com.evil.test/@u/video/7123456789012345678','https://vimeo.com/album/123','https://soundcloud.com/artist/sets/album','https://soundcloud.com/artist/tracks','https://soundcloud.com/search/sounds','https://www.tiktok.com/@u','https://vimeo.com:8443/123','https://user:pw@vimeo.com/123','file:///C:/test','--exec calc','https://instagram.com/creator/','https://instagram.com/stories/creator/123','https://instagram.com/share/stories/abc','https://instagram.com/reels/audio/123','https://instagram.com.evil.test/reel/abc','https://facebook.com.evil.test/watch?v=123','https://facebook.com/creator/videos/','https://facebook.com/watch/?v=bad','https://facebook.com/l.php?u=https://evil.test','https://fb.watch.evil.test/abc','https://facebook.com:8443/reel/123','https://user:pass@facebook.com/reel/123'])assert.throws(()=>identify(input),undefined,input);
 });
 test('risolve link brevi con redirect manuali e controlla ogni destinazione',async()=>{
   const calls=[];
@@ -39,7 +44,7 @@ test('limita catene di redirect e non accetta pagine intermedie come video',asyn
   await assert.rejects(resolveLink('https://vm.tiktok.com/test',{fetcher:async()=>new Response('pagina',{status:200})}),/link completo/);
 });
 test('i link Facebook condivisi restano nella stessa piattaforma a ogni redirect',async()=>{
-  for(const short of ['https://fb.watch/Abc123/?tracking=1','https://www.facebook.com/share/v/Abc123/','https://m.facebook.com/share/r/Abc123/']) {
+  for(const short of ['https://fb.watch/Abc123/?tracking=1','https://www.facebook.com/share/v/Abc123/','https://m.facebook.com/share/r/Abc123/','https://www.facebook.com/share/p/Abc123/','https://www.facebook.com/share/1AbCdEf/']) {
     assert.equal(identify(short).short,true);
     const resolved=await resolveLink(short,{fetcher:async()=>new Response(null,{status:302,headers:{location:'https://m.facebook.com/reel/274175099429670/?tracking=1'}})});
     assert.deepEqual(resolved,{platform:'facebook',url:'https://www.facebook.com/video.php?v=274175099429670'});
@@ -88,4 +93,11 @@ test('i metadati Meta possono omettere durata e codec senza inventare i dati',()
 });
 test('rifiuta playlist o cambi inattesi della piattaforma nei metadati',()=>{
   for(const data of [{_type:'playlist',entries:[]},{id:123,is_live:true,duration:60},{id:123,duration:0},{id:123,duration:60,webpage_url:'https://soundcloud.com/artist/track'}])assert.throws(()=>summarize(data,{platform:'vimeo',url:'https://vimeo.com/123'}));
+});
+test('gli errori spiegano la causa e mostrano il dettaglio senza link',()=>{
+  const bot=friendlyError('ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies','youtube');
+  assert.match(bot,/YouTube.*anti-bot/);assert.match(bot,/Dettaglio: \[youtube\] abc/);assert.ok(!bot.includes('--cookies'));
+  const denied=friendlyError('ERROR: unable to download https://x.test/?token=1 HTTP Error 403: Forbidden','youtube');
+  assert.match(denied,/rifiutato/);assert.ok(!denied.includes('token'));
+  assert.equal(friendlyError('cancelled','youtube'),'Operazione annullata.');
 });

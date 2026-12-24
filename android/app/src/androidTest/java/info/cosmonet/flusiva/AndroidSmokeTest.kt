@@ -31,7 +31,7 @@ class AndroidSmokeTest {
     @Test fun nativeEngineAndStorageWork() {
         Engine.initialize(context)
         val version = YoutubeDL.execute(YoutubeDLRequest(emptyList()).addOption("--version")).out.trim()
-        assertEquals("2026.11.23", version)
+        assertEquals("2026.12.12", version)
         // Exercise the actual Python, QuickJS and FFmpeg payload, including MP3 encoding.
         val native = File(context.applicationInfo.nativeLibraryDir)
         val libraries = File(context.noBackupFilesDir, "youtubedl-android/packages/python/usr/lib").path + ":" + File(context.noBackupFilesDir, "youtubedl-android/packages/ffmpeg/usr/lib").path

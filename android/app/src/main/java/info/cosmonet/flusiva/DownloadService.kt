@@ -14,7 +14,8 @@ class DownloadService : Service() {
     private val cancelled = AtomicBoolean(false)
     private val running = AtomicBoolean(false)
     private val handler = Handler(Looper.getMainLooper())
-    private val deadline = Runnable { cancelled.set(true); Engine.cancel() }
+    private val expired = AtomicBoolean(false)
+    private val deadline = Runnable { expired.set(true); cancelled.set(true); Engine.cancel() }
     override fun onBind(intent: Intent?) = null
     override fun onCreate() {
         super.onCreate()
@@ -32,10 +33,10 @@ class DownloadService : Service() {
         if (intent?.action == "cancel") { cancelled.set(true); Engine.cancel(); if (!running.get()) stopSelf(); return START_NOT_STICKY }
         if (intent == null) { stopSelf(); return START_NOT_STICKY }
         if (!running.compareAndSet(false, true)) return START_NOT_STICKY
-        cancelled.set(false)
+        cancelled.set(false); expired.set(false)
         startForeground(1, notification("Preparazione…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         DownloadState.set(DownloadState.value.copy(busy = true, message = "Preparazione del motore…", percent = null, saved = null, failed = false))
-        handler.postDelayed(deadline, if (intent.action == "inspect") 120000 else 7200000)
+        handler.postDelayed(deadline, if (intent.action == "inspect") 240000 else 7200000)
         val lock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "flusiva:download").apply { acquire(7200000) }
         executor.execute {
             var directory: File? = null
@@ -65,8 +66,8 @@ class DownloadService : Service() {
                     outcome = DownloadSnapshot(info = info, saved = uri, format = extension, message = "Salvato in Download/Flusiva")
                 }
             } catch (error: Throwable) {
-                val message = if (cancelled.get()) "Operazione annullata." else MediaPolicy.friendly(error)
-                outcome = DownloadState.value.copy(busy = false, percent = null, saved = null, failed = !cancelled.get(), message = message)
+                val message = if (expired.get()) "Tempo massimo superato: la piattaforma o il telefono non hanno risposto in tempo. Riprova." else if (cancelled.get()) "Operazione annullata." else MediaPolicy.friendly(error)
+                outcome = DownloadState.value.copy(busy = false, percent = null, saved = null, failed = expired.get() || !cancelled.get(), message = message)
             } finally {
                 directory?.deleteRecursively(); handler.removeCallbacks(deadline); if (lock.isHeld) lock.release()
             }

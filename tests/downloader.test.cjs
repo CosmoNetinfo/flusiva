@@ -79,3 +79,21 @@ test('un MP4 Meta senza video o troppo lungo viene rifiutato e ripulito',async()
     }
   }finally{await rm(tempRoot,{recursive:true,force:true});}
 });
+test('un collegamento scaduto viene estratto di nuovo, gli altri errori no',async()=>{
+  const tempRoot=await mkdtemp(join(tmpdir(),'flusiva-retry-test-'));
+  try{
+    for(const [message,failures,expected,ok]of [['ERROR: unable to download video data: HTTP Error 403: Forbidden',2,3,true],['ERROR: unable to download video data: HTTP Error 403: Forbidden',9,3,false],['ERROR: Sign in to confirm you’re not a bot',9,1,false]]){
+      let calls=0;
+      const downloader=createDownloader({toolsDir:'tools',tempRoot,runner:async(_exe,args,options)=>{
+        calls++;if(process.platform==='linux')assert.ok(options.env.GCONV_PATH);
+        const output=args[args.indexOf('-o')+1];
+        if(calls<=failures){await writeFile(output.replace('%(ext)s','part'),'partial');throw new Error(message);}
+        assert.deepEqual(await readdir(join(output,'..')),[]);
+        await writeFile(output.replace('%(ext)s','mp3'),'fixture');return '';
+      }});
+      const pending=downloader.download({url:'https://youtu.be/BaW_jenozKc',hasAudio:true},'mp3','320');
+      if(ok)await (await pending).cleanup();else await assert.rejects(pending);
+      assert.equal(calls,expected);assert.deepEqual(await readdir(tempRoot),[]);
+    }
+  }finally{await rm(tempRoot,{recursive:true,force:true});}
+});

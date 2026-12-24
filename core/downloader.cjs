@@ -5,6 +5,9 @@ const {fetchPhoto}=require('./photos.cjs');
 const { identify,resolveLink,summarize,downloadOptions,friendlyError } = require('./platforms.cjs');
 const {PROGRESS_TEMPLATE,parseProgress}=require('./progress.cjs');
 
+const ATTEMPTS=3;
+const TRANSIENT=/unable to download video data: HTTP Error 403|fragment \d+ not found|IncompleteRead|Connection reset|Read timed out/i;
+
 function stopChild(child) {
   if (!child.pid || child.exitCode !== null) return;
   if (process.platform === 'win32') {
@@ -44,9 +47,13 @@ function createDownloader({ toolsDir, tempRoot, nodePath = process.execPath, run
   const yt = join(toolsDir, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
   const common = ['--ignore-config','--no-plugin-dirs','--plugin-dirs',join(toolsDir,'plugins'),'--no-playlist','--no-cache-dir','--no-warnings','--socket-timeout','25','--retries','3','--ffmpeg-location',toolsDir,'--js-runtimes',`node:${nodePath}`];
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+  // The static Linux FFmpeg/FFprobe crash if they load the system's iconv modules (every MPEG-TS/HLS file).
+  if (process.platform === 'linux') env.GCONV_PATH = join(toolsDir,'no-gconv');
   return {
     async inspect(value, signal) {
-      const item=await resolveLink(value,{signal});
+      let item;
+      try{item=await resolveLink(value,{signal});}
+      catch(error){if(['TypeError','TimeoutError','AbortError'].includes(error.name))throw new Error(signal?.aborted?'Operazione annullata.':'Connessione non riuscita durante l’apertura del link. Controlla Internet e riprova.');throw error;}
       let info;
       try { info=JSON.parse(await runner(yt,[...common,...(item.platform==='instagram'?['--ignore-no-formats-error']:[]),'--dump-single-json','--skip-download','--',item.url],{signal,env})); }
       catch(error){throw new Error(friendlyError(error.message,item.platform));}
@@ -66,7 +73,7 @@ function createDownloader({ toolsDir, tempRoot, nodePath = process.execPath, run
           if(!probe.streams?.some(s=>['mjpeg','png','webp'].includes(s.codec_name)&&s.width>0&&s.height>0))throw new Error('Il file ricevuto non è un’immagine valida.');
           return {path,extension,cleanup:()=>rm(directory,{recursive:true,force:true})};
         }
-        await runner(yt, [...common,...options,'--newline','--progress','--progress-delta','0.5','--progress-template',PROGRESS_TEMPLATE,'--max-filesize','8G','-o',join(directory,'media.%(ext)s'),'--',url], {
+        const transfer=()=>runner(yt, [...common,...options,'--newline','--progress','--progress-delta','0.5','--progress-template',PROGRESS_TEMPLATE,'--max-filesize','8G','-o',join(directory,'media.%(ext)s'),'--',url], {
           env, signal, timeout: 2 * 60 * 60 * 1000,
           onLine(line) {
             const progress=parseProgress(line);
@@ -74,6 +81,15 @@ function createDownloader({ toolsDir, tempRoot, nodePath = process.execPath, run
             else if (/\[(ExtractAudio|Merger|Metadata|VideoRemuxer)\]/.test(line)) onProgress({ phase: 'conversion', percent: null });
           }
         });
+        // Media links expire and are tied to the IP address: a new run extracts fresh ones.
+        for(let attempt=1;;attempt++) {
+          try{await transfer();break;}
+          catch(error){
+            if(signal?.aborted||attempt>=ATTEMPTS||!TRANSIENT.test(error.message))throw error;
+            for(const name of await readdir(directory))await rm(join(directory,name),{recursive:true,force:true});
+            onProgress({phase:'inspect',percent:null});
+          }
+        }
         if (signal?.aborted) throw new Error('cancelled');
         const names = await readdir(directory);
         const filename = names.find(name => name === `media.${format}`);
