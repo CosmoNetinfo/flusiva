@@ -114,7 +114,7 @@ if (api) {
       setText('metric-eta',window.flusivaMetrics.eta(progress.eta));
       setText('progress-label',`Download in corso${progress.percent===null?'':` · ${Math.floor(progress.percent)}%`}`);
       setText('progress-note','Video e audio possono essere scaricati in tracce separate.');
-    } else { $('download-metrics').hidden=true; $('download-progress').removeAttribute('value'); setText('progress-label',progress.phase==='saving'?'Salvataggio del file…':format === 'mp3' ? 'Conversione in MP3…' : 'Unione di video e audio…'); setText('progress-note','Il tempo necessario dipende dal file e dal computer.'); }
+    } else { $('download-metrics').hidden=true; $('download-progress').removeAttribute('value'); setText('progress-label',progress.phase==='saving'?'Salvataggio del file…':progress.phase==='inspect'?'Collegamento scaduto: nuovo tentativo…':format === 'mp3' ? 'Conversione in MP3…' : 'Unione di video e audio…'); setText('progress-note','Il tempo necessario dipende dal file e dal computer.'); }
   });
   invoke('about').then(info => { setText('version',`Flusiva ${info.version}`); setText('system-info',`${({win32:'Windows',darwin:'macOS',linux:'Linux'})[info.platform] || info.platform} · ${info.arch} · versione ${info.version}`); }).catch(() => {});
 } else { setText('download-hint','I download sono disponibili nell’app desktop Flusiva.'); }

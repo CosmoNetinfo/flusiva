@@ -1,5 +1,14 @@
 # Changelog
 
+## Non pubblicato
+
+* Linux: FFmpeg e FFprobe inclusi non vanno più in crash sui video a segmenti (HLS/MPEG-TS), per esempio Dailymotion.
+* Motore yt-dlp aggiornato alla 2026.12.12 su desktop e Android.
+* Errore 403 o collegamento scaduto durante il trasferimento: fino a 3 tentativi con collegamenti nuovi.
+* Accettati altri link condivisi di Facebook (share, share/p, gruppi, story.php, watch/live) e TikTok (senza nome utente, m.tiktok.com/v); link embed di YouTube anche su Android.
+* Messaggi distinti per verifica anti-bot, 403 e troppe richieste, con dettaglio tecnico senza indirizzi.
+* Android: analisi fino a 4 minuti; il tempo scaduto non viene più indicato come annullamento.
+
 ## 0.9.1 — 2026-11-28
 
 * FFprobe eredita anche il percorso delle librerie Python condivise dal motore, oltre a quelle FFmpeg. Diagnostica del processo registrata separatamente dagli errori mostrati nell’interfaccia.

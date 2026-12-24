@@ -112,16 +112,27 @@ object Engine {
         check(if (format == "mp4") info.hasVideo else info.hasAudio) { "Questo formato non è disponibile." }
         val cached = inspected.get(info)
         val metadata = File(directory, "inspection.json")
-        val source = if (cached != null) { metadata.writeText(cached); requestFromInfo(metadata) } else request(info.url)
-        val request = source.addCommands(MediaPolicy.options(format, maximum, audio, video, info.hasAudio)).addOption("--concurrent-fragments", "4")
+        fun prepare(fresh: Boolean) = (if (cached != null && !fresh) { metadata.writeText(cached); requestFromInfo(metadata) } else request(info.url)).addCommands(MediaPolicy.options(format, maximum, audio, video, info.hasAudio)).addOption("--concurrent-fragments", "4")
             .addOption("--newline").addOption("--progress").addOption("--progress-delta", "1").addOption("--max-filesize", "8G")
             .addOption("-o", File(directory, "media.%(ext)s").absolutePath)
-        try { YoutubeDL.execute(request, PROCESS_ID) { percent, eta, line ->
+        fun transfer(fresh: Boolean) { YoutubeDL.execute(prepare(fresh), PROCESS_ID) { percent, eta, line ->
             if (cancelled()) YoutubeDL.destroyProcessById(PROCESS_ID)
             val conversion = line.startsWith("[ExtractAudio]") || line.startsWith("[Merger]") || line.startsWith("[VideoRemuxer]")
             if (conversion) progress(null, "Conversione e preparazione del file…")
             else if (line.startsWith("[download]") && percent >= 0) progress(percent.coerceIn(0f, 100f), "Download ${percent.toInt()}%${if (eta > 0) " · circa ${eta}s rimanenti" else ""}")
-        } } finally { metadata.delete() }
+        } }
+        // Media links expire and are tied to the IP address: retries always extract fresh ones.
+        try {
+            var attempt = 1
+            while (true) {
+                try { transfer(attempt > 1); break } catch (error: Exception) {
+                    if (cancelled() || attempt >= 3 || !MediaPolicy.transient(error)) throw error
+                    directory.listFiles()?.forEach { it.deleteRecursively() }
+                    attempt++
+                    progress(null, "Collegamento scaduto: nuovo tentativo $attempt di 3…")
+                }
+            }
+        } finally { metadata.delete() }
         check(!cancelled()) { "Operazione annullata." }
         return File(directory, "media.$format").also {
             check(it.isFile && it.length() > 0) { "Il motore non ha prodotto il file richiesto." }

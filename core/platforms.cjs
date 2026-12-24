@@ -20,8 +20,10 @@ function identify(value) {
   if(['open.spotify.com','spotify.link','www.spotify.com','spotify.com'].includes(host))throw new Error('Spotify non fornisce un MP3 completo scaricabile tramite questa integrazione. Non è possibile esportare il brano da questo link.');
   if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(host))return {platform:'youtube',url:youtube.normalizeUrl(value)};
   if(['www.tiktok.com','tiktok.com','m.tiktok.com'].includes(host)) {
-    const match=path.match(/^\/@([\w.-]+)\/video\/(\d{10,25})\/?$/);
-    if(match)return {platform:'tiktok',url:`https://www.tiktok.com/@${match[1]}/video/${match[2]}`};
+    const match=path.match(/^\/@([\w.-]*)\/video\/(\d{10,25})\/?$/);
+    if(match)return {platform:'tiktok',url:`https://www.tiktok.com/@${match[1]||'_'}/video/${match[2]}`};
+    const mobile=path.match(/^\/v\/(\d{10,25})(?:\.html)?\/?$/);
+    if(mobile)return {platform:'tiktok',url:`https://www.tiktok.com/@_/video/${mobile[1]}`};
     if(/^\/t\/[A-Za-z0-9_-]+\/?$/.test(path))return {platform:'tiktok',url:`https://www.tiktok.com${path}`,short:true};
   }
   if(['vm.tiktok.com','vt.tiktok.com'].includes(host)&&/^\/[A-Za-z0-9_-]+\/?$/.test(path))return {platform:'tiktok',url:`https://${host}${path}`,short:true};
@@ -31,13 +33,17 @@ function identify(value) {
     if(match)return {platform:'instagram',url:`https://www.instagram.com/${match[1]==='reels'?'reel':match[1]}/${match[2]}/`};
   }
   if(['facebook.com','www.facebook.com','m.facebook.com','web.facebook.com','mbasic.facebook.com'].includes(host)) {
-    const queryId=/^\/(?:watch\/?|video\.php|video\/video\.php)$/.test(path)?url.searchParams.get('v'):null;
+    const queryId=/^\/(?:watch\/?|watch\/live\/?|video\.php|video\/video\.php)$/.test(path)?url.searchParams.get('v'):null;
     const pathId=path.match(/^\/(?:reel\/|[\w.-]+\/videos\/(?:[\w.-]+\/)?)(\d{1,30})\/?$/)?.[1];
     const id=pathId||queryId;
     if(/^\d{1,30}$/.test(id||''))return {platform:'facebook',url:`https://www.facebook.com/video.php?v=${id}`};
     const post=path.match(/^\/([\w.-]+)\/posts\/(pfbid[A-Za-z0-9]{5,200}|\d{1,30})\/?$/);
     if(post)return {platform:'facebook',url:`https://www.facebook.com/${post[1]}/posts/${post[2]}/`};
-    if(/^\/share\/(?:v|r)\/[A-Za-z0-9_-]{3,100}\/?$/.test(path))return {platform:'facebook',url:`https://www.facebook.com${path}`,short:true};
+    const group=path.match(/^\/groups\/([\w.-]+)\/(?:posts|permalink)\/(\d{1,30})\/?$/);
+    if(group)return {platform:'facebook',url:`https://www.facebook.com/groups/${group[1]}/posts/${group[2]}/`};
+    const story=/^\/(?:story|permalink)\.php$/.test(path)?[url.searchParams.get('story_fbid'),url.searchParams.get('id')]:[];
+    if(/^(?:pfbid[A-Za-z0-9]{5,200}|\d{1,30})$/.test(story[0]||'')&&/^\d{1,30}$/.test(story[1]||''))return {platform:'facebook',url:`https://www.facebook.com/${story[1]}/posts/${story[0]}/`};
+    if(/^\/share\/(?:[vrp]\/)?[A-Za-z0-9_-]{3,100}\/?$/.test(path))return {platform:'facebook',url:`https://www.facebook.com${path}`,short:true};
   }
   if(['fb.watch','www.fb.watch'].includes(host)&&/^\/[A-Za-z0-9_-]{3,100}\/?$/.test(path))return {platform:'facebook',url:`https://fb.watch${path}`,short:true};
   if(['vimeo.com','www.vimeo.com','player.vimeo.com'].includes(host)) {
@@ -118,10 +124,22 @@ function downloadOptions(format,quality,info) {
   const audio=info?.hasAudio===false?`bv*${height}`:`bv*${height}+ba`;
   return ['-f',`${audio}/b[vcodec!=none]${height}`,'--format-sort','res,fps','--merge-output-format','mp4','--remux-video','mp4','--embed-metadata','--postprocessor-args','Merger+ffmpeg_o:-movflags +faststart'];
 }
-function friendlyError(raw,platform='la piattaforma') {
+function errorDetail(raw) {
+  const lines=String(raw).split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const line=lines.findLast(value=>/^ERROR:/.test(value))||lines.at(-1)||'';
+  return line.replace(/^ERROR:\s*/,'').replace(/\s*(?:Use --|See |Also see|please report this issue).*$/i,'').replace(/https?:\/\/\S+/g,'[link]').slice(0,220).trim();
+}
+function friendlyError(raw,platform) {
+  const message=explain(raw,platform),detail=errorDetail(raw);
+  return !detail||message==='Operazione annullata.'?message:`${message} Dettaglio: ${detail}`;
+}
+function explain(raw,platform='la piattaforma') {
   platform=PLATFORMS.find(item=>item.id===platform)?.name||platform;
   const text=String(raw);
   if(/aborted|cancelled/i.test(text))return 'Operazione annullata.';
+  if(/not a bot/i.test(text))return `${platform} ha chiesto una verifica anti-bot per la tua connessione. Attendi, disattiva l’eventuale VPN o prova un’altra rete: su alcuni video è necessario l’accesso, che Flusiva non usa.`;
+  if(/HTTP Error 403/i.test(text))return `${platform} ha rifiutato il trasferimento del file. Riprova: se succede sempre, disattiva l’eventuale VPN o aggiorna Flusiva.`;
+  if(/HTTP Error 429|rate.?limit/i.test(text))return `${platform} ha ricevuto troppe richieste dalla tua connessione. Riprova più tardi.`;
   if(/Sign in|log(?:ged)?[ -]?in|login|bot|cookies|HTTP Error (401|403|429)|rate.?limit|empty media response/i.test(text))return `${platform} ha limitato la richiesta o richiede l’accesso. Prova un contenuto pubblico accessibile senza login, riprova più tardi o aggiorna Flusiva.`;
   if(/no video|no formats|does not contain.*video/i.test(text))return `${platform} non ha restituito un video scaricabile. Usa il link di un singolo video pubblico, non di una foto, un album o un profilo.`;
   if(/timed out|timeout|network|resolve|connection|ENOTFOUND/i.test(text))return `Connessione a ${platform} non riuscita. Controlla Internet e riprova.`;

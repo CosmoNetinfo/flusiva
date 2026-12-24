@@ -7,12 +7,12 @@ import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../',import.meta.url));
 const vendor = join(root,'vendor');
-const release = '2026.11.23';
+const release = '2026.12.12';
 const assets = {
-  'win32-x64': ['yt-dlp.exe','622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c'],
-  'linux-x64': ['yt-dlp_linux','249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d'],
-  'darwin-x64': ['yt-dlp_macos','57654854886d0398a798895aadf5173e2749fbb5e249b9f3728022ab376e11fb'],
-  'darwin-arm64': ['yt-dlp_macos','57654854886d0398a798895aadf5173e2749fbb5e249b9f3728022ab376e11fb']
+  'win32-x64': ['yt-dlp.exe','4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6'],
+  'linux-x64': ['yt-dlp_linux','57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a'],
+  'darwin-x64': ['yt-dlp_macos','1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619'],
+  'darwin-arm64': ['yt-dlp_macos','1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619']
 };
 const entry = assets[`${process.platform}-${process.arch}`];
 if (!entry) throw new Error('Piattaforma non supportata: usare Windows/Linux x64 oppure macOS x64/arm64.');
